@@ -6,6 +6,8 @@ Herstellerunabhängige Symcon-Bibliothek zur Steuerung eines Rollladens über ei
 ![Symcon](https://img.shields.io/badge/Symcon-9.0+-green.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](#spenden)
+
 ## Enthaltenes Modul
 
 ### OpenShutterButtonControl
@@ -82,3 +84,9 @@ php tests/run.php
 ## Lizenz
 
 Dieses Projekt steht unter der [MIT-Lizenz](LICENSE).
+
+## Spenden
+
+Mit einer freiwilligen Spende kannst du die Weiterentwicklung dieses Projekts unterstützen.
+
+[![PayPal.Me](https://img.shields.io/badge/PayPal-Me-lightblue.svg)](https://www.paypal.me/BurkhardKneiseler)
