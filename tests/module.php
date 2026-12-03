@@ -363,8 +363,20 @@ assertSameValue(
     'Last action must use a native value presentation.'
 );
 $options = json_decode((string) ($actionPresentation['OPTIONS'] ?? ''), true, 512, JSON_THROW_ON_ERROR);
-assertSameValue('short_press', $options[1]['Value'] ?? null, 'Short-press presentation option is missing.');
-assertSameValue('long_press', $options[2]['Value'] ?? null, 'Long-press presentation option is missing.');
+$expectedOptions = [
+    ['', 'No action yet', 0x808080],
+    ['short_press', 'Short press', 0x00AA00],
+    ['long_press', 'Long press', 0x0066CC]
+];
+assertSameValue(count($expectedOptions), count($options), 'Last action must have exactly three presentation options.');
+foreach ($expectedOptions as $index => [$value, $caption, $color]) {
+    $option = $options[$index] ?? [];
+    assertSameValue($value, $option['Value'] ?? null, 'Unexpected last-action option value at index ' . $index . '.');
+    assertSameValue($caption, $option['Caption'] ?? null, 'Unexpected last-action option caption for ' . $caption . '.');
+    assertTrue(!array_key_exists('Color', $option), 'Last-action option must omit Color for ' . $caption . '.');
+    assertSameValue(true, $option['ColorActive'] ?? null, 'Last-action option color must be active for ' . $caption . '.');
+    assertSameValue($color, $option['ColorValue'] ?? null, 'Unexpected last-action option color for ' . $caption . '.');
+}
 
 $module->ApplyChanges();
 assertSameValue(209, $module->status, 'An incomplete configuration must set status 209.');

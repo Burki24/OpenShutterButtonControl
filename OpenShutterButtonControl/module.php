@@ -482,19 +482,22 @@ class OpenShutterButtonControl extends IPSModuleStrict
             $this->Translate('Last action'),
             $this->OptionsPresentation([
                 [
-                    'Value'   => '',
-                    'Caption' => $this->Translate('No action yet'),
-                    'Color'   => 0x808080
+                    'Value'       => '',
+                    'Caption'     => $this->Translate('No action yet'),
+                    'ColorActive' => true,
+                    'ColorValue'  => 0x808080
                 ],
                 [
-                    'Value'   => 'short_press',
-                    'Caption' => $this->Translate('Short press'),
-                    'Color'   => 0x00AA00
+                    'Value'       => 'short_press',
+                    'Caption'     => $this->Translate('Short press'),
+                    'ColorActive' => true,
+                    'ColorValue'  => 0x00AA00
                 ],
                 [
-                    'Value'   => 'long_press',
-                    'Caption' => $this->Translate('Long press'),
-                    'Color'   => 0x0066CC
+                    'Value'       => 'long_press',
+                    'Caption'     => $this->Translate('Long press'),
+                    'ColorActive' => true,
+                    'ColorValue'  => 0x0066CC
                 ]
             ]),
             20

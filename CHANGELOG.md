@@ -4,6 +4,10 @@
 
 - Einheitliche deutsche Debug-Ausgaben nach dem OHA-Vorbild erklären Funktionsabläufe, Quellwerte, Statusausgaben und Steueraufträge mit Vorgangskennung, Quellstelle und Ergebnis.
 
+## Fixes
+
+- Die Wertanzeige „Letzte Aktion“ verwendet kompatible Farboptionen, damit sich Instanzen unter Symcon 10.0 wieder erstellen lassen.
+
 # Changelog
 
 Alle wesentlichen Änderungen an der Library **OpenShutterButtonControl** werden in dieser Datei dokumentiert.
