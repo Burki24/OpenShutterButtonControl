@@ -2,10 +2,10 @@
 
 ## 1. Funktionsumfang
 
-Das Modul wertet eine Tastervariable aus und steuert abhängig von der Druckdauer einen Rollladen:
+Das Modul wertet eine Tastervariable aus. Die gewählte Betriebsart bestimmt, wie es einen kurzen Tastendruck und Gedrückthalten verarbeitet.
 
-- **Kurzer Tastendruck:** Die konfigurierte Endposition wird über die Positionsvariable angefahren.
-- **Langer Tastendruck:** Die Bewegung wird über `OPEN` oder `CLOSE` gestartet. Beim Loslassen sendet das Modul `STOP`.
+- **Rollladen:** Kurzes Drücken fährt die konfigurierte Endposition an. Gedrückthalten startet die Bewegung über `OPEN` oder `CLOSE`. Beim Loslassen sendet das Modul `STOP`.
+- **Wert ändern / Dimmen:** Kurzes Drücken setzt den Wert auf die gewählte Bereichsgrenze. Gedrückthalten ändert den Wert schrittweise ab dem aktuellen Wert und hält beim Loslassen oder Erreichen der Grenze an.
 - Die letzte erkannte Aktion und Druckdauer werden als Statusvariablen angezeigt.
 - Die Anbindung ist herstellerunabhängig, sofern die verwendeten Variablen die dokumentierten Werte und Aktionen bereitstellen.
 - Eine laufende Langfahrt wird bei Loslassen, Änderung der Instanzkonfiguration oder Löschen der Instanz mit `STOP` beendet.
@@ -15,8 +15,8 @@ Das Modul wertet eine Tastervariable aus und steuert abhängig von der Druckdaue
 
 - Symcon ab Version 9.0
 - Tastervariable als Boolean, Integer/Float mit 0 und 1 oder String mit gebräuchlichen Zuständen wie `pressed`/`released` beziehungsweise `on`/`off`
-- Bewegungsvariable vom Typ String mit einer ausführbaren Aktion
-- Positionsvariable vom Typ Integer oder Float mit einer ausführbaren Aktion
+- **Rollladen:** Bewegungsvariable vom Typ String und Positionsvariable vom Typ Integer oder Float, jeweils mit einer ausführbaren Aktion
+- **Wert ändern / Dimmen:** Separate Zielvariable vom Typ Integer oder Float mit einer ausführbaren Aktion für absolute Werte. Die Variable liefert beim Beginn des Dimmens den aktuellen Wert.
 
 ## 3. Software-Installation
 
@@ -32,14 +32,31 @@ Unter **Instanz hinzufügen** das Modul **OpenShutterButtonControl** auswählen.
 
 | Einstellung | Beschreibung |
 | --- | --- |
+| Betriebsart | „Rollladen“ (Standard, auch für bestehende Instanzen) oder „Wert ändern / Dimmen“ |
 | Tastervariable | Liefert den gedrückten und losgelassenen Zustand |
+| Grenze langer Tastendruck | Zeit bis zum Beginn der Bewegung oder des Dimmens. Einstellbar von 100 bis 5000 ms, Standard 1000 ms |
+
+### Rollladensteuerung
+
+| Einstellung | Beschreibung |
+| --- | --- |
 | Bewegungsvariable | Erwartet `OPEN`, `CLOSE` und `STOP` |
 | Positionsvariable | Erwartet einen Zielwert zwischen 0 und 100 |
-| Richtung | Bestimmt, ob dieser Taster öffnet oder schließt |
-| Positionslogik | Ordnet offen/geschlossen den Werten 0 und 100 zu |
-| Grenze langer Tastendruck | Zeit zwischen 100 und 5000 ms, ab der die kontinuierliche Bewegung startet |
+| Richtung | Bestimmt, ob der Taster öffnet (Standard) oder schließt |
+| Positionslogik | Ordnet offen und geschlossen den Werten 0 und 100 zu. Standard ist 0 für offen |
 
-Das Konfigurationsformular lässt für Bewegungs- und Positionsvariable nur passende Variablentypen mit vorhandener Aktion zu. Die gleichen Voraussetzungen werden zusätzlich bei jeder Initialisierung im Modulcode geprüft. Alle drei ausgewählten Variablen werden als Symcon-Objektreferenzen registriert.
+### Wertsteuerung / Dimmen
+
+| Einstellung | Beschreibung |
+| --- | --- |
+| Numerische Zielvariable | Zum Beispiel die Helligkeitsvariable des Dimmers, in deren eigener Skala |
+| Richtung | „Wert erhöhen“ setzt bei kurzem Druck die Obergrenze. „Wert verringern“ setzt die Untergrenze |
+| Untergrenze / Obergrenze | Bereich in der Skala der Zielvariable. Standard 0 bis 100 |
+| Schrittweite | Positive Wertänderung pro Schritt, Standard 5. Nach der Langdruckgrenze erfolgt der erste Schritt sofort, danach alle 250 ms |
+
+Für einen Dimmer mit einem Bereich von 0 bis 100 kannst du einen Taster auf „Wert erhöhen“ und einen zweiten Taster in einer eigenen Instanz auf „Wert verringern“ stellen. Beide Instanzen verwenden dieselbe Helligkeitsvariable. Für einen Bereich von 0 bis 1 eignen sich beispielsweise Grenzen von 0 und 1 und eine Schrittweite von 0,05, sofern die Zielvariable vom Typ Float ist. Bei Integer-Zielvariablen müssen Grenzen und Schrittweite ganzzahlig sein.
+
+Das Modul prüft die Variablentypen und Aktionen und registriert den Taster sowie die Zielvariablen der gewählten Betriebsart als Symcon-Objektreferenzen.
 
 ## 5. Statusvariablen und Darstellungen
 
@@ -64,13 +81,18 @@ Die Instanz zeigt ihren aktuellen Zustand direkt in der Symcon-Konsole an. Bei e
 | `204` | Bewegungsvariable besitzt keine ausführbare Aktion | Standard- oder benutzerdefinierte Aktion der Bewegungsvariable prüfen |
 | `205` | Positionsvariable besitzt keine ausführbare Aktion | Standard- oder benutzerdefinierte Aktion der Positionsvariable prüfen |
 | `206` | Grenze für langen Tastendruck ist ungültig | Wert zwischen 100 und 5000 Millisekunden einstellen |
-| `207` | Konfigurierte Richtung ist ungültig | „Rollladen öffnen“ oder „Rollladen schließen“ auswählen |
+| `207` | Konfigurierte Richtung ist ungültig | Eine der Richtungen der gewählten Betriebsart auswählen |
 | `208` | Konfigurierte Positionslogik ist ungültig | Eine der beiden angebotenen Zuordnungen für 0 und 100 auswählen |
-| `209` | Konfiguration ist unvollständig | Taster-, Bewegungs- und Positionsvariable vollständig auswählen |
+| `209` | Konfiguration ist unvollständig | Tastervariable und die für die gewählte Betriebsart erforderlichen Variablen auswählen |
+| `210` | Betriebsart ist ungültig | „Rollladen“ oder „Wert ändern / Dimmen“ auswählen |
+| `211` | Zielvariable fehlt, ist nicht numerisch oder entspricht der Tastervariable | Eine eigene Integer- oder Floatvariable als Ziel auswählen |
+| `212` | Zielvariable besitzt keine ausführbare Aktion | Standard- oder benutzerdefinierte Aktion der Zielvariable prüfen |
+| `213` | Bereichsgrenzen sind ungültig | Untergrenze kleiner als Obergrenze wählen. Bei Integer-Variablen ganze Zahlen verwenden |
+| `214` | Schrittweite ist ungültig | Positive Schrittweite wählen. Bei Integer-Variablen eine ganze Zahl verwenden |
 
 ## 7. Visualisierung
 
-Die Statusvariablen können bei Bedarf in der Symcon-Visualisierung angezeigt werden. Die Rollladensteuerung selbst erfolgt über den angebundenen physischen oder virtuellen Taster. Bei einer unvollständigen oder ungültigen Konfiguration zeigt die Instanz einen konkreten Statushinweis für die betroffene Variable oder Eigenschaft an.
+Die Statusvariablen können bei Bedarf in der Symcon-Visualisierung angezeigt werden. Die Bedienung erfolgt über den angebundenen physischen oder virtuellen Taster. Bei einer unvollständigen oder ungültigen Konfiguration zeigt die Instanz einen konkreten Statushinweis für die betroffene Variable oder Eigenschaft an.
 
 ## 8. PHP-Befehlsreferenz
 

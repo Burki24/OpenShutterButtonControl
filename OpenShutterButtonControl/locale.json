@@ -1,7 +1,9 @@
 {
     "translations": {
         "de": {
-            "Configure the button and the two shutter control variables.": "Konfigurieren Sie den Taster und die beiden Variablen zur Rollladensteuerung.",
+            "Operating mode": "Betriebsart",
+            "Shutter": "Rollladen",
+            "Change value / dim": "Wert ändern / Dimmen",
             "Button input": "Tastereingang",
             "Button variable": "Tastervariable",
             "Supported states are Boolean, 0/1 and common text values such as pressed/released or on/off.": "Unterstützt werden Boolean, 0/1 sowie gebräuchliche Textwerte wie pressed/released oder on/off.",
@@ -14,6 +16,14 @@
             "Position logic": "Positionslogik",
             "0 = open / 100 = closed": "0 = offen / 100 = geschlossen",
             "0 = closed / 100 = open": "0 = geschlossen / 100 = offen",
+            "Value control / dimming": "Wertsteuerung / Dimmen",
+            "Numeric target variable": "Numerische Zielvariable",
+            "Increase value": "Wert erhöhen",
+            "Decrease value": "Wert verringern",
+            "Lower limit": "Untergrenze",
+            "Upper limit": "Obergrenze",
+            "Step size": "Schrittweite",
+            "Use the target variable's scale. A short press sets the selected limit. Holding changes the value step by step until release or until the limit is reached.": "Verwenden Sie den Wertebereich der Zielvariable. Kurzes Drücken setzt die gewählte Bereichsgrenze. Gedrückthalten ändert den Wert schrittweise bis zum Loslassen oder Erreichen der Grenze.",
             "Button timing": "Tasterzeit",
             "Long-press threshold": "Grenze langer Tastendruck",
             "A short press moves to the configured end position. Holding the button starts movement; releasing it sends STOP.": "Ein kurzer Tastendruck fährt die konfigurierte Endposition an. Gedrückthalten startet die Bewegung; beim Loslassen wird STOP gesendet.",
@@ -30,7 +40,12 @@
             "The long-press threshold must be between 100 and 5000 milliseconds.": "Die Grenze für einen langen Tastendruck muss zwischen 100 und 5000 Millisekunden liegen.",
             "The configured direction is invalid.": "Die konfigurierte Richtung ist ungültig.",
             "The configured position logic is invalid.": "Die konfigurierte Positionslogik ist ungültig.",
-            "The configuration is incomplete.": "Die Konfiguration ist unvollständig."
+            "The configuration is incomplete.": "Die Konfiguration ist unvollständig.",
+            "The operating mode is invalid.": "Die Betriebsart ist ungültig.",
+            "Select a numeric target variable different from the button variable.": "Wählen Sie als Zielvariable eine andere numerische Variable als die Tastervariable.",
+            "The numeric target variable has no executable action.": "Die numerische Zielvariable besitzt keine ausführbare Aktion.",
+            "The lower limit must be below the upper limit. Use whole limits for integer variables.": "Die Untergrenze muss kleiner als die Obergrenze sein. Bei Integer-Variablen sind ganzzahlige Grenzen erforderlich.",
+            "The step size must be positive. Use a whole step size for integer variables.": "Die Schrittweite muss positiv sein. Bei Integer-Variablen ist eine ganzzahlige Schrittweite erforderlich."
         }
     }
 }

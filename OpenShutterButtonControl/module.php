@@ -14,15 +14,19 @@ class OpenShutterButtonControl extends IPSModuleStrict
 
     use VariablePresentationHelper;
 
+    private const CONTROL_SHUTTER = 0;
+    private const CONTROL_DIM = 1;
     private const DIRECTION_UP = 0;
     private const DIRECTION_DOWN = 1;
     private const POSITION_MODE_ZERO_OPEN = 0;
     private const POSITION_MODE_HUNDRED_OPEN = 1;
     private const MIN_PRESS_TIME = 100;
     private const MAX_PRESS_TIME = 5000;
+    private const DIM_INTERVAL = 250;
+    private const MAX_EXACT_INTEGER = 9007199254740991;
 
     /**
-     * Registers properties, attributes, messages and the long-press timer.
+     * Registers properties, attributes, messages and timers.
      */
     public function Create(): void
     {
@@ -38,11 +42,18 @@ class OpenShutterButtonControl extends IPSModuleStrict
             $this->RegisterPropertyInteger('Direction', self::DIRECTION_UP);
             $this->RegisterPropertyInteger('ShortPressTime', 1000);
             $this->RegisterPropertyInteger('PositionMode', self::POSITION_MODE_ZERO_OPEN);
+            $this->RegisterPropertyInteger('ControlMode', self::CONTROL_SHUTTER);
+            $this->RegisterPropertyInteger('DimID', 0);
+            $this->RegisterPropertyInteger('DimDirection', self::DIRECTION_UP);
+            $this->RegisterPropertyFloat('DimMinimum', 0.0);
+            $this->RegisterPropertyFloat('DimMaximum', 100.0);
+            $this->RegisterPropertyFloat('DimStepSize', 5.0);
 
             $this->RegisterAttributeFloat('PressStart', 0.0);
             $this->RegisterAttributeBoolean('ButtonPressed', false);
             $this->RegisterAttributeBoolean('LongPressActive', false);
             $this->RegisterAttributeInteger('ActiveMoveID', 0);
+            $this->RegisterAttributeFloat('LastDimValue', 0.0);
             $this->RegisterAttributeInteger('RegisteredButtonID', 0);
             $this->RegisterAttributeString('RegisteredReferences', '[]');
 
@@ -53,6 +64,11 @@ class OpenShutterButtonControl extends IPSModuleStrict
                 'LongPress',
                 0,
                 'IPS_RequestAction($_IPS[\'TARGET\'], \'HandleLongPress\', 0);'
+            );
+            $this->RegisterTimer(
+                'DimStep',
+                0,
+                'IPS_RequestAction($_IPS[\'TARGET\'], \'HandleDimStep\', 0);'
             );
         } catch (\Throwable $debugFlowException) {
             $debugFlowFailed = true;
@@ -75,7 +91,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
             parent::ApplyChanges();
 
             if (IPS_GetKernelRunlevel() !== KR_READY) {
-                $this->SetTimerInterval('LongPress', 0);
+                $this->ResetPressState(false);
                 $this->UnregisterConfiguredButton();
                 $this->SetStatus(IS_INACTIVE);
                 return;
@@ -101,6 +117,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
         $this->DebugFlowStart(__FUNCTION__, __LINE__);
         try {
             $this->SetTimerInterval('LongPress', 0);
+            $this->SetTimerInterval('DimStep', 0);
 
             if (IPS_GetKernelRunlevel() === KR_READY) {
                 $this->StopActiveMovement();
@@ -158,7 +175,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
     }
 
     /**
-     * Handles the internal long-press timer action.
+     * Handles the internal long-press and dimming timers.
      */
     public function RequestAction(string $Ident, mixed $Value): void
     {
@@ -166,11 +183,16 @@ class OpenShutterButtonControl extends IPSModuleStrict
         $debugFlowFailed = false;
         $this->DebugFlowStart(__FUNCTION__, __LINE__, ['Aktion' => $Ident]);
         try {
-            if ($Ident !== 'HandleLongPress') {
-                throw new InvalidArgumentException('Invalid Ident: ' . $Ident);
+            switch ($Ident) {
+                case 'HandleLongPress':
+                    $this->HandleLongPress();
+                    break;
+                case 'HandleDimStep':
+                    $this->HandleDimStep();
+                    break;
+                default:
+                    throw new InvalidArgumentException('Invalid Ident: ' . $Ident);
             }
-
-            $this->HandleLongPress();
         } catch (\Throwable $debugFlowException) {
             $debugFlowFailed = true;
             $this->DebugFlowException(__FUNCTION__, __LINE__, $debugFlowException);
@@ -270,7 +292,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
     }
 
     /**
-     * Finishes a press transition and executes the matching shutter action.
+     * Finishes a press transition and executes the matching action.
      */
     private function HandleButtonReleased(): void
     {
@@ -279,6 +301,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
         }
 
         $this->SetTimerInterval('LongPress', 0);
+        $this->SetTimerInterval('DimStep', 0);
         $this->WriteAttributeBoolean('ButtonPressed', false);
 
         $pressStart = $this->ReadAttributeFloat('PressStart');
@@ -299,6 +322,11 @@ class OpenShutterButtonControl extends IPSModuleStrict
             return;
         }
 
+        if ($this->ReadPropertyInteger('ControlMode') === self::CONTROL_DIM) {
+            $this->DebugFlowWriteValue('last_action', 'long_press', __FUNCTION__, __LINE__);
+            return;
+        }
+
         // The timer should normally have fired already. Temporarily restore the
         // pressed state so a delayed timer still results in OPEN/CLOSE and STOP.
         $this->WriteAttributeBoolean('ButtonPressed', true);
@@ -310,7 +338,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
     }
 
     /**
-     * Starts continuous shutter movement after the long-press threshold.
+     * Starts shutter movement or dimming after the long-press threshold.
      */
     private function HandleLongPress(): void
     {
@@ -334,6 +362,11 @@ class OpenShutterButtonControl extends IPSModuleStrict
 
             $this->WriteAttributeBoolean('LongPressActive', true);
             $this->DebugFlowWriteValue('last_action', 'long_press', __FUNCTION__, __LINE__);
+            if ($this->ReadPropertyInteger('ControlMode') === self::CONTROL_DIM) {
+                $this->StartDimming();
+                return;
+            }
+
             $this->MoveShutter();
         } catch (\Throwable $debugFlowException) {
             $debugFlowFailed = true;
@@ -345,7 +378,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
     }
 
     /**
-     * Moves the shutter to the configured end position after a short press.
+     * Requests the configured endpoint after a short press.
      */
     private function HandleShortPress(): void
     {
@@ -353,6 +386,14 @@ class OpenShutterButtonControl extends IPSModuleStrict
         $debugFlowFailed = false;
         $this->DebugFlowStart(__FUNCTION__, __LINE__);
         try {
+            if ($this->ReadPropertyInteger('ControlMode') === self::CONTROL_DIM) {
+                $dimID = $this->ReadPropertyInteger('DimID');
+                $limit = $this->ReadPropertyInteger('DimDirection') === self::DIRECTION_UP ? 'DimMaximum' : 'DimMinimum';
+                $this->DebugFlowEvent(__FUNCTION__, __LINE__, 'AKTION', 'Kurzer Tastendruck: konfigurierte Bereichsgrenze wird angefordert.', ['Variable' => $dimID]);
+                $this->RequestNumericValue($dimID, $this->ReadPropertyFloat($limit));
+                return;
+            }
+
             $positionID = $this->ReadPropertyInteger('PositionID');
             $direction = $this->ReadPropertyInteger('Direction');
             $positionMode = $this->ReadPropertyInteger('PositionMode');
@@ -374,6 +415,75 @@ class OpenShutterButtonControl extends IPSModuleStrict
         } finally {
             $this->DebugFlowEnd(__FUNCTION__, __LINE__, $debugFlowResult, $debugFlowFailed, true);
         }
+    }
+
+    private function StartDimming(): void
+    {
+        $dimID = $this->ReadPropertyInteger('DimID');
+        $value = $this->DebugFlowReadValue($dimID, __FUNCTION__, __LINE__);
+        if (!is_finite((float) $value)) {
+            $this->DebugFlowEvent(__FUNCTION__, __LINE__, 'FEHLER', 'Der aktuelle Wert ist ungültig. Das Dimmen wird nicht gestartet.', ['Variable' => $dimID]);
+            return;
+        }
+
+        $this->WriteAttributeFloat('LastDimValue', (float) $value);
+        $this->SetTimerInterval('DimStep', self::DIM_INTERVAL);
+        $this->HandleDimStep();
+    }
+
+    private function HandleDimStep(): void
+    {
+        if ($this->GetTimerInterval('DimStep') === 0) {
+            return;
+        }
+
+        $keepDimming = false;
+        try {
+            if (IPS_GetKernelRunlevel() !== KR_READY
+                || !$this->ReadAttributeBoolean('ButtonPressed')
+                || !$this->ReadAttributeBoolean('LongPressActive')
+                || $this->ReadPropertyInteger('ControlMode') !== self::CONTROL_DIM) {
+                return;
+            }
+
+            $status = $this->DetermineConfigurationStatus();
+            if ($status !== IS_ACTIVE) {
+                $this->ResetPressState(true);
+                $this->DebugFlowEvent(__FUNCTION__, __LINE__, 'FEHLER', 'Dimmen wegen ungültiger Konfiguration beendet.', ['Status' => $status]);
+                $this->SetStatus($status);
+                return;
+            }
+
+            // A timer callback can reach the module before the queued release message.
+            if ($this->MapButtonState(GetValue($this->ReadPropertyInteger('ButtonID'))) !== true) {
+                return;
+            }
+
+            $increase = $this->ReadPropertyInteger('DimDirection') === self::DIRECTION_UP;
+            $minimum = $this->ReadPropertyFloat('DimMinimum');
+            $maximum = $this->ReadPropertyFloat('DimMaximum');
+            $step = $this->ReadPropertyFloat('DimStepSize');
+            $current = $this->ReadAttributeFloat('LastDimValue');
+            $next = max($minimum, min($maximum, $current + ($increase ? $step : -$step)));
+            if ($next === $current || !$this->RequestNumericValue($this->ReadPropertyInteger('DimID'), $next)) {
+                return;
+            }
+
+            // Device feedback may arrive after the next tick.
+            $this->WriteAttributeFloat('LastDimValue', $next);
+            $keepDimming = $next !== ($increase ? $maximum : $minimum);
+        } finally {
+            if (!$keepDimming) {
+                $this->SetTimerInterval('DimStep', 0);
+            }
+        }
+    }
+
+    private function RequestNumericValue(int $variableID, float $value): bool
+    {
+        $variable = IPS_GetVariable($variableID);
+        $target = $variable['VariableType'] === VARIABLETYPE_INTEGER ? (int) $value : $value;
+        return $this->DebugFlowRequestAction($variableID, $target, __FUNCTION__, __LINE__);
     }
 
     /**
@@ -538,11 +648,12 @@ class OpenShutterButtonControl extends IPSModuleStrict
      */
     private function UpdateReferences(): void
     {
-        $configuredReferences = array_values(array_unique([
-            $this->ReadPropertyInteger('ButtonID'),
-            $this->ReadPropertyInteger('MoveID'),
-            $this->ReadPropertyInteger('PositionID')
-        ]));
+        $targetIDs = match ($this->ReadPropertyInteger('ControlMode')) {
+            self::CONTROL_SHUTTER => [$this->ReadPropertyInteger('MoveID'), $this->ReadPropertyInteger('PositionID')],
+            self::CONTROL_DIM     => [$this->ReadPropertyInteger('DimID')],
+            default               => []
+        };
+        $configuredReferences = array_unique([$this->ReadPropertyInteger('ButtonID'), ...$targetIDs]);
         $configuredReferences = array_values(array_filter(
             $configuredReferences,
             static fn (int $objectID): bool => $objectID > 0 && IPS_VariableExists($objectID)
@@ -601,6 +712,7 @@ class OpenShutterButtonControl extends IPSModuleStrict
     private function ResetPressState(bool $stopMovement): void
     {
         $this->SetTimerInterval('LongPress', 0);
+        $this->SetTimerInterval('DimStep', 0);
 
         if ($stopMovement) {
             $this->StopActiveMovement();
@@ -619,8 +731,15 @@ class OpenShutterButtonControl extends IPSModuleStrict
         $buttonID = $this->ReadPropertyInteger('ButtonID');
         $moveID = $this->ReadPropertyInteger('MoveID');
         $positionID = $this->ReadPropertyInteger('PositionID');
+        $dimID = $this->ReadPropertyInteger('DimID');
+        $mode = $this->ReadPropertyInteger('ControlMode');
+        if (!in_array($mode, [self::CONTROL_SHUTTER, self::CONTROL_DIM], true)) {
+            return 210;
+        }
 
-        if ($buttonID <= 0 || $moveID <= 0 || $positionID <= 0) {
+        $dimming = $mode === self::CONTROL_DIM;
+        $targetsConfigured = $dimming ? $dimID > 0 : ($moveID > 0 && $positionID > 0);
+        if ($buttonID <= 0 || !$targetsConfigured) {
             return 209;
         }
 
@@ -629,11 +748,12 @@ class OpenShutterButtonControl extends IPSModuleStrict
             return 206;
         }
 
-        if (!in_array($this->ReadPropertyInteger('Direction'), [self::DIRECTION_UP, self::DIRECTION_DOWN], true)) {
+        $direction = $this->ReadPropertyInteger($dimming ? 'DimDirection' : 'Direction');
+        if (!in_array($direction, [self::DIRECTION_UP, self::DIRECTION_DOWN], true)) {
             return 207;
         }
 
-        if (!in_array(
+        if (!$dimming && !in_array(
             $this->ReadPropertyInteger('PositionMode'),
             [self::POSITION_MODE_ZERO_OPEN, self::POSITION_MODE_HUNDRED_OPEN],
             true
@@ -644,6 +764,10 @@ class OpenShutterButtonControl extends IPSModuleStrict
         if (!$this->VariableHasType($buttonID, [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT, VARIABLETYPE_STRING])) {
             return 201;
         }
+        if ($dimming) {
+            return $this->DetermineDimmingStatus($buttonID, $dimID);
+        }
+
         if (!$this->VariableHasType($moveID, [VARIABLETYPE_STRING])) {
             return 202;
         }
@@ -658,6 +782,37 @@ class OpenShutterButtonControl extends IPSModuleStrict
         }
 
         return IS_ACTIVE;
+    }
+
+    private function DetermineDimmingStatus(int $buttonID, int $dimID): int
+    {
+        if ($dimID === $buttonID || !$this->VariableHasType($dimID, [VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT])) {
+            return 211;
+        }
+        if (!HasAction($dimID)) {
+            return 212;
+        }
+
+        $minimum = $this->ReadPropertyFloat('DimMinimum');
+        $maximum = $this->ReadPropertyFloat('DimMaximum');
+        $step = $this->ReadPropertyFloat('DimStepSize');
+        $integerTarget = IPS_GetVariable($dimID)['VariableType'] === VARIABLETYPE_INTEGER;
+
+        if (!is_finite($maximum - $minimum) || $minimum >= $maximum
+            || ($integerTarget && (!$this->IsWholeDimValue($minimum) || !$this->IsWholeDimValue($maximum)))) {
+            return 213;
+        }
+        if (!is_finite($step) || $step <= 0.0 || ($integerTarget && !$this->IsWholeDimValue($step))) {
+            return 214;
+        }
+
+        return IS_ACTIVE;
+    }
+
+    private function IsWholeDimValue(float $value): bool
+    {
+        $limit = min(PHP_INT_MAX, self::MAX_EXACT_INTEGER);
+        return abs($value) <= $limit && floor($value) === $value;
     }
 
     /**

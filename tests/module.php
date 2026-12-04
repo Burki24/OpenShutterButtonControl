@@ -80,7 +80,7 @@ class IPSModuleStrict
 {
     public int $InstanceID = 4242;
 
-    /** @var array<string, int> */
+    /** @var array<string, int|float> */
     public array $properties = [];
     /** @var array<string, int|float|bool|string> */
     public array $attributes = [];
@@ -116,6 +116,16 @@ class IPSModuleStrict
     }
 
     public function ReadPropertyInteger(string $name): int
+    {
+        return $this->properties[$name];
+    }
+
+    public function RegisterPropertyFloat(string $name, float $default): void
+    {
+        $this->properties[$name] ??= $default;
+    }
+
+    public function ReadPropertyFloat(string $name): float
     {
         return $this->properties[$name];
     }
@@ -188,6 +198,11 @@ class IPSModuleStrict
     public function SetTimerInterval(string $ident, int $interval): void
     {
         $this->timers[$ident] = $interval;
+    }
+
+    public function GetTimerInterval(string $ident): int
+    {
+        return $this->timers[$ident];
     }
 
     public function RegisterMessage(int $senderID, int $message): void
@@ -603,13 +618,17 @@ $elements = $form['elements'];
 $buttonElement = $elements[1]['items'][0];
 $moveElement = $elements[2]['items'][0];
 $positionElement = $elements[2]['items'][1];
+$dimElement = $elements[3]['items'][0];
+assertSameValue([0, 1], array_column($elements[0]['options'], 'value'), 'The form must expose both operating modes.');
 assertSameValue([0, 1, 2, 3], $buttonElement['validVariableTypes'] ?? null, 'Button type filter is incomplete.');
 assertSameValue([3], $moveElement['validVariableTypes'] ?? null, 'Movement type filter must require String.');
 assertSameValue(1, $moveElement['requiredAction'] ?? null, 'Movement selection must require an action.');
 assertSameValue([1, 2], $positionElement['validVariableTypes'] ?? null, 'Position type filter must require Integer or Float.');
 assertSameValue(1, $positionElement['requiredAction'] ?? null, 'Position selection must require an action.');
+assertSameValue([1, 2], $dimElement['validVariableTypes'] ?? null, 'Dimming must require a numeric target.');
+assertSameValue(1, $dimElement['requiredAction'] ?? null, 'Dimming target selection must require an action.');
 $statusCodes = array_column($form['status'], 'code');
-assertSameValue([201, 202, 203, 204, 205, 206, 207, 208, 209], $statusCodes, 'Configuration status list is incomplete.');
+assertSameValue(range(201, 214), $statusCodes, 'Configuration status list is incomplete.');
 
 // Restore and destroy the main instance cleanly.
 configureModule($module);
@@ -617,5 +636,149 @@ $module->ApplyChanges();
 $module->Destroy();
 assertTrue($module->destroyed, 'Parent Destroy() was not called for the main module.');
 assertSameValue([], getReferenceIDs($module), 'Main module references must be removed during Destroy().');
+
+$dimmer = new OpenShutterButtonControl();
+$dimmer->InstanceID = 4243;
+$dimmer->Create();
+$dimmer->properties['ControlMode'] = 1;
+$dimmer->properties['ButtonID'] = 10;
+$dimmer->properties['DimID'] = 30;
+$dimmer->ApplyChanges();
+assertSameValue(IS_ACTIVE, $dimmer->status, 'Dimming must work with just a button and a numeric action target.');
+assertSameValue([10, 30], getReferenceIDs($dimmer), 'Only active-mode variables must be referenced.');
+
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+assertSameValue([['id' => 30, 'value' => 100]], $GLOBALS['OSBC_REQUEST_ACTIONS'], 'Short press must request the upper bound.');
+
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+SetValue(30, 93);
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+$dimmer->RequestAction('HandleDimStep', 0);
+$dimmer->RequestAction('HandleDimStep', 0);
+assertSameValue(
+    [['id' => 30, 'value' => 98], ['id' => 30, 'value' => 100]],
+    $GLOBALS['OSBC_REQUEST_ACTIONS'],
+    'Holding must advance from the current value despite delayed feedback, then stop at the bound.'
+);
+assertSameValue(0, $dimmer->timers['DimStep'], 'The timer must stop at the bound.');
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+
+$dimmer->properties['DimID'] = 31;
+$dimmer->properties['DimDirection'] = 1;
+$dimmer->properties['DimMaximum'] = 1.0;
+$dimmer->properties['DimStepSize'] = 0.125;
+$dimmer->ApplyChanges();
+assertSameValue([10, 31], getReferenceIDs($dimmer), 'Changing the numeric target must replace the old reference.');
+
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+SetValue(31, 0.75);
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+assertSameValue(250, $dimmer->timers['DimStep'], 'Dimming must schedule subsequent steps while held.');
+SetValue(10, false);
+$dimmer->RequestAction('HandleDimStep', 0);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleDimStep', 0);
+assertSameValue([['id' => 31, 'value' => 0.625]], $GLOBALS['OSBC_REQUEST_ACTIONS'], 'A pending timer must not dim once released, even before the release message.');
+assertSameValue(0, $dimmer->timers['DimStep'], 'Release must disable the timer.');
+
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+assertSameValue([['id' => 31, 'value' => 0.0]], $GLOBALS['OSBC_REQUEST_ACTIONS'], 'Decreasing with a short press must send the lower bound as a Float.');
+
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->attributes['PressStart'] = microtime(true) - 2;
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+assertSameValue([], $GLOBALS['OSBC_REQUEST_ACTIONS'], 'A delayed long-press timer must not start dimming after release.');
+
+// Changing modes must stop the original movement and replace only the mode-specific references.
+$GLOBALS['OSBC_REQUEST_ACTIONS'] = [];
+configureModule($dimmer);
+$dimmer->properties['ControlMode'] = 0;
+$dimmer->ApplyChanges();
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+$dimmer->properties['ControlMode'] = 1;
+$dimmer->properties['MoveID'] = 21;
+$dimmer->ApplyChanges();
+assertSameValue(
+    [['id' => 20, 'value' => 'OPEN'], ['id' => 20, 'value' => 'STOP']],
+    $GLOBALS['OSBC_REQUEST_ACTIONS'],
+    'Switching to dimming must stop the original movement on its actual target.'
+);
+assertSameValue([10, 31], getReferenceIDs($dimmer), 'Shutter variables must be released in dimming mode.');
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+$dimmer->properties['ControlMode'] = 0;
+$dimmer->ApplyChanges();
+$dimmer->RequestAction('HandleDimStep', 0);
+assertSameValue(0, $dimmer->timers['DimStep'], 'Switching to shutter mode must cancel dimming.');
+assertSameValue([10, 21, 30], getReferenceIDs($dimmer), 'Only shutter variables should remain after changing modes.');
+assertSameValue(3, count($GLOBALS['OSBC_REQUEST_ACTIONS']), 'No more numeric actions may follow a mode change.');
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+
+$dimmer->properties['ControlMode'] = 1;
+$dimmer->ApplyChanges();
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+$GLOBALS['OSBC_VARIABLES'][31]['action'] = false;
+$dimmer->RequestAction('HandleDimStep', 0);
+assertSameValue(212, $dimmer->status, 'Removing a target action while held must deactivate dimming.');
+assertSameValue(0, $dimmer->timers['DimStep'], 'No further steps may run after a target error.');
+$GLOBALS['OSBC_VARIABLES'][31]['action'] = true;
+$dimmer->ApplyChanges();
+SetValue(10, false);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+SetValue(10, true);
+$dimmer->MessageSink(time(), 10, VM_UPDATE, []);
+$dimmer->RequestAction('HandleLongPress', 0);
+$dimmer->Destroy();
+$dimmer->RequestAction('HandleDimStep', 0);
+assertSameValue(0, $dimmer->timers['DimStep'], 'Destroy must cancel an active dim timer.');
+assertSameValue([], getReferenceIDs($dimmer), 'Destroy must remove all dimming references.');
+SetValue(10, false);
+
+$invalidDimmer = new OpenShutterButtonControl();
+$invalidDimmer->InstanceID = 4244;
+$invalidDimmer->Create();
+$validDimProperties = ['ControlMode' => 1, 'ButtonID' => 10, 'DimID' => 30] + $invalidDimmer->properties;
+foreach ([
+    ['ControlMode', 2, 210],
+    ['DimID', 0, 209],
+    ['DimID', 20, 211],
+    ['ButtonID', 30, 211],
+    ['DimID', 32, 212],
+    ['DimMinimum', 100.0, 213],
+    ['DimMaximum', 1.5, 213],
+    ['DimStepSize', 0.0, 214],
+    ['DimStepSize', 0.5, 214]
+] as [$property, $invalidValue, $expectedStatus]) {
+    $invalidDimmer->properties = [$property => $invalidValue] + $validDimProperties;
+    $invalidDimmer->ApplyChanges();
+    assertSameValue($expectedStatus, $invalidDimmer->status, 'Unexpected status for invalid dimming property ' . $property . '.');
+    assertSameValue(0, $invalidDimmer->attributes['RegisteredButtonID'], 'Invalid dimming configuration must not monitor a button.');
+}
 
 echo "OpenShutterButtonControl module regression tests passed.\n";

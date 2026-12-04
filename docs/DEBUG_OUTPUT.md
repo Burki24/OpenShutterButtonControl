@@ -5,7 +5,7 @@ Die Kategorie lautet `<Modulklasse> | <Ereignis> | <Funktion>:<Zeile>`. Die Feld
 
 ## Erfasste Vorgänge
 
-Tasterempfang, Kurz-/Langdruck, Positionsanforderung, OPEN/CLOSE und STOP auf der tatsächlich gestarteten Bewegungsvariable. Auch Initialisierung und Timeraufrufe sind erfasst.
+Erfasst sind Tasterempfang, Kurz- und Langdruck, Positionsanforderungen, OPEN/CLOSE sowie STOP auf der tatsächlich gestarteten Bewegungsvariable. Im Dimmmodus erscheinen die angeforderte Bereichsgrenze oder die einzelnen Wertänderungen als Steueraufträge. Auch Initialisierung und Timeraufrufe sind erfasst.
 
 Öffentliche Einstiege einschließlich Lebenszyklus und entscheidende interne Schalt-/Kommunikationsgrenzen erhalten Start und Ende. Reine Berechnungen und Getter werden nicht einzeln protokolliert. Geprüfte Quellwerte werden beim ohnehin erforderlichen Lesen erfasst, Statuswerte nach dem Schreiben. Steueraufträge nennen Variablen-ID und Wert; ihre Annahme durch Symcon bestätigt noch keine Wirkung am Gerät. Ungültige Zustände und Konfigurationen werden mit Bezug erklärt.
 

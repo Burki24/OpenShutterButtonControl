@@ -1,8 +1,19 @@
 {
     "elements": [
         {
-            "type": "Label",
-            "caption": "Configure the button and the two shutter control variables."
+            "type": "Select",
+            "name": "ControlMode",
+            "caption": "Operating mode",
+            "options": [
+                {
+                    "caption": "Shutter",
+                    "value": 0
+                },
+                {
+                    "caption": "Change value / dim",
+                    "value": 1
+                }
+            ]
         },
         {
             "type": "ExpansionPanel",
@@ -79,6 +90,64 @@
                             "value": 1
                         }
                     ]
+                },
+                {
+                    "type": "Label",
+                    "caption": "A short press moves to the configured end position. Holding the button starts movement; releasing it sends STOP."
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Value control / dimming",
+            "expanded": false,
+            "items": [
+                {
+                    "type": "SelectVariable",
+                    "name": "DimID",
+                    "caption": "Numeric target variable",
+                    "validVariableTypes": [
+                        1,
+                        2
+                    ],
+                    "requiredAction": 1
+                },
+                {
+                    "type": "Select",
+                    "name": "DimDirection",
+                    "caption": "Direction",
+                    "options": [
+                        {
+                            "caption": "Increase value",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Decrease value",
+                            "value": 1
+                        }
+                    ]
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "DimMinimum",
+                    "caption": "Lower limit",
+                    "digits": 3
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "DimMaximum",
+                    "caption": "Upper limit",
+                    "digits": 3
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "DimStepSize",
+                    "caption": "Step size",
+                    "digits": 3
+                },
+                {
+                    "type": "Label",
+                    "caption": "Use the target variable's scale. A short press sets the selected limit. Holding changes the value step by step until release or until the limit is reached."
                 }
             ]
         },
@@ -96,10 +165,6 @@
                     "step": 100,
                     "suffix": " ms",
                     "width": "220px"
-                },
-                {
-                    "type": "Label",
-                    "caption": "A short press moves to the configured end position. Holding the button starts movement; releasing it sends STOP."
                 }
             ]
         }
@@ -150,6 +215,31 @@
             "code": 209,
             "icon": "inactive",
             "caption": "The configuration is incomplete."
+        },
+        {
+            "code": 210,
+            "icon": "error",
+            "caption": "The operating mode is invalid."
+        },
+        {
+            "code": 211,
+            "icon": "error",
+            "caption": "Select a numeric target variable different from the button variable."
+        },
+        {
+            "code": 212,
+            "icon": "error",
+            "caption": "The numeric target variable has no executable action."
+        },
+        {
+            "code": 213,
+            "icon": "error",
+            "caption": "The lower limit must be below the upper limit. Use whole limits for integer variables."
+        },
+        {
+            "code": 214,
+            "icon": "error",
+            "caption": "The step size must be positive. Use a whole step size for integer variables."
         }
     ]
 }

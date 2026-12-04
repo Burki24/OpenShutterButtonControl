@@ -81,7 +81,7 @@ form = load_json(MODULE / "form.json")
 require(isinstance(form.get("elements"), list) and bool(form["elements"]), "form.json must contain elements.")
 require(isinstance(form.get("status"), list), "form.json must define status entries.")
 status_codes = [entry.get("code") for entry in form["status"] if isinstance(entry, dict)]
-require(status_codes == list(range(201, 210)), "form.json must define review-hardening states 201 through 209.")
+require(status_codes == list(range(201, 215)), "form.json must define configuration states 201 through 214.")
 
 locale = load_json(MODULE / "locale.json")
 translations = locale.get("translations")
