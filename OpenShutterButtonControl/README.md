@@ -97,3 +97,7 @@ Die Statusvariablen können bei Bedarf in der Symcon-Visualisierung angezeigt we
 ## 8. PHP-Befehlsreferenz
 
 Das Modul besitzt keine zusätzliche öffentliche PHP-API. Die Verarbeitung erfolgt automatisch über die konfigurierte Tastervariable.
+
+## Spenden
+
+In der Instanzkonfiguration öffnet das PayPal-Logo unter **Spenden / Schenkung** die PayPal.Me-Seite des Autors.

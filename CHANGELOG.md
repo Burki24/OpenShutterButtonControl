@@ -2,6 +2,7 @@
 
 ## Neu
 
+- Unter **Spenden / Schenkung** öffnet das PayPal-Logo in jeder Instanzkonfiguration die PayPal.Me-Seite des Autors.
 - Die Betriebsart „Wert ändern / Dimmen“ steuert Licht oder andere numerische Zielwerte per Taster. Kurzes Drücken setzt eine Bereichsgrenze, Gedrückthalten ändert den Wert in einstellbaren Schritten.
 - Einheitliche deutsche Debug-Ausgaben nach dem OHA-Vorbild erklären Funktionsabläufe, Quellwerte, Statusausgaben und Steueraufträge mit Vorgangskennung, Quellstelle und Ergebnis.
 
